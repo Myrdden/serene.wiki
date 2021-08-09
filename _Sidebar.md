@@ -1,0 +1,27 @@
+- [Core](http://github.com/Myrdden/serene/wiki/Docs#core)
+	- [Signal](http://github.com/Myrdden/serene/wiki/Docs#signal)
+		- [To Construct](http://github.com/Myrdden/serene/wiki/Docs#to-construct)
+		- [To Use](http://github.com/Myrdden/serene/wiki/Docs#to-use)
+	- [Effect](http://github.com/Myrdden/serene/wiki/Docs#effect)
+	- [Computed](http://github.com/Myrdden/serene/wiki/Docs#computed)
+	- [Root](http://github.com/Myrdden/serene/wiki/Docs#root)
+- Utilities
+	- omit
+	- Cleanup
+	- when
+	- Signal Utilities
+		- is
+		- isArray
+		- isPlain
+		- typeOf
+		- get
+		- set
+		- has
+		- clean
+		- omit
+	- Signal.Proxy
+- Built-In Signals
+	- Switch
+	- Gate
+	- Set
+	- Map
