@@ -1,6 +1,6 @@
 ## Core
 ### Signal
-A Signal is a wrapper that takes some peice of data and turns it into a reactive atom.  
+A Signal is a wrapper that takes some peice of data and turns it into a reactive atom.
 #### To Construct
 ```js
 const value = new Signal(initial, equality);
@@ -25,7 +25,7 @@ const functionValue = new Signal(() => someFunction);
 ---
 <a id='signal-construct-equality'></a>
 **equality**: By default, whenever a signal is set, it will always inform any sockets that observe it. By passing in the equality argument,
-you can control when a Signal does and does not notify it's observers when it changes. The equality argument can be one of two things:  
+you can control when a Signal does and does not notify it's observers when it changes. The equality argument can be one of two things:
 
 Firstly, it can be a function with the signature of `(previousValue, nextValue) => Boolean`. When you set a value, it will be passed into this
 function as `nextValue`, compared to the current value of the Signal (as `previousValue`) and if the function returns true (or truthy), then
@@ -68,7 +68,9 @@ Effect(() => console.log(secondThing()));
 ```
 This is true of any amount of nested objects within signals, and accessing properties via bracket notation.
 
-> NOTE: This does **NOT** work when the object is destructured, only by accessing properties directly. Something like `const { first, second } = value` will fail.
+> NOTE: This property access is facilitated via a Proxy, which means that any properties accessed on a Signal are non-enumerable. This means that
+> one cannot iterate over a Signal's properties, and things like the spread operator (`...`) used in assignment or destructuring will always
+> return an empty object.
 
 ---
 To set the value of a signal, it's called with an argument. This argument can be either a plain value:
@@ -96,7 +98,8 @@ secondThing('changed');
 The Effect observing `value` will be refreshed when the value of `secondThing` is changed.
 
 As discussed in synchronicity, when you set the value of a Signal, it's value does not actually change until the next reactive 'tick'.
-This has a few important implications:  
+This has a few important implications:
+
 One, no matter how many times you set the value of a Signal, it will only trigger one refresh of any reactive scope observing it (In this example, [Effect](http://github.com/Myrdden/serene/wiki/Docs#effect)):
 ```js
 const value = new Signal(1234);
@@ -111,7 +114,7 @@ What you'll see in the console when you run this is:
 Value is: 1234
 Value is: 1111
 ```
-As you can see, the effect only runs twice. Once when we first create it, and once with the next value, which is whatever value was most recently set to when the tick occured.  
+As you can see, the effect only runs twice. Once when we first create it, and once with the next value, which is whatever value was most recently set to when the tick occured.
 
 Two, the return value when setting a Signal is the current (old) value, not the one set to.
 ```js
@@ -133,9 +136,106 @@ const thingReturned = value(4321, (nextValue) => console.log(nextValue));
 In this situation, we've provided a callback explicitly. `thingReturned` will still be a Promise, but that Promise will also have an additional `.then()` attached to it, which will run the provided callback with the next value.
 
 ### Effect
-An Effect is a wrapper that makes some functionality reactive.
+An Effect is a wrapper that makes some functionality reactive, like so:
+```js
+const firstValue = new Signal(1);
+const secondValue = new Signal(2);
+const thirdValue = new Signal(3);
+
+Effect(() => {
+	const addThem = firstValue() + secondValue() + thirdValue();
+	console.log(`1: ${firstValue()}, 2: ${secondValue()}, 3: ${thirdValue()}, summed: ${addThem}`);
+});
+```
+The arrow function above, by being wrapped in a call to Effect, becomes a reactive function, and as such will observe changes on any Signal that's
+accessed within it's scope. In the example above, the arrow function will be refreshed, i.e. ran again, every time the value of firstValue,
+secondValue, or thirdValue changes. Combinations of Signals and Effects which wrap around functionality that observes them are the two basic building
+blocks of this framework.
+
+#### Scope
+The scope of what is and isn't reactive in this framework is different from the normal JS scope. Any plain function invoked within an Effect is
+basically transparent to reactivity. Any Signals called within this plain function will be observed by the outer Effect that invoked it, and every
+time the outer Effect is refreshed, the plain function will be rerun. This is why Signals can be nested arbitrarily deeply within any number of plain
+functions and still be seen by an Effect.
+
+Effects can also be nested inside of other Effects, in which case the scope does change. An Effect which invokes another Effect will not observe any
+signals called within the nested Effect.
+```js
+const first = new Signal(1);
+const second = new Signal(2);
+const third = new Signal(3);
+const fourth = new Signal(4)
+
+const condition = (arg) => second() === arg;
+
+// Effect #1
+Effect(() => {
+  console.log(first());
+  if (condition(2)) {
+    // Effect #2
+    Effect(() => console.log(third()));
+    // Effect #3
+    Effect(() => console.log(third(), fourth()));
+  }
+});
+```
+In this example, `Effect #3` observes changes to `third` and `fourth`, and will refresh when either of those two change. `Effect #2` only observes
+`third`, and will only refresh on it's change. `Effect #1`, which wraps around both the aformentioned effects, does *not* observe `third` or
+`fourth`, and will not respond to their changes, as they are contained within further Effects. It does observe `first`, and, via the call to
+`condition()`, second.
+
+When an Effect is refreshed, it gets cleaned, which entails it ceasing to listen to any signals invoked within it, and then subsequently cleaning
+and garbage collecting any other Effects called inside of it. As such, Effects can be used conditionally as in the example above. When the Effect
+is first run, `second()` is 2, thus the conditional passes, and the other two Effects contained within it are run, and will continue to run provided
+the signals they observe change. Should `second` then be set to something other than two, though, then `Effect #1` will refresh, and in doing so,
+clean and collect the two Effects nested inside of it. Then, the function is run again, the conditional fails, and neither of those two Effects are
+reinvoked, hence the console logs they contain will not fire nor continue to observe their signals.
+
+#### Return Values & Accumulators
+An Effect can be invoked with a second argument, that will be passed in as the only argument to the function the Effect wraps around. Any value
+then returned from the wrapped function will be held within the Effect and passed in as the argument the next time it runs.
+```js
+const value = new Signal(1);
+Effect((last) => {
+	const next = [...last, value()];
+	console.log('Values have been: ', next);
+	return next;
+}, []);
+// The array will be past in as last on the first run,
+// and then next will be passed in each subseqeuent run.
+```
+
+An Effect, when invoked, will also return the result of it's first run.
+```js
+const sum = Effect(() => (first() + second() + third()));
+```
+Note however that this value is **NOT** reactive. The Effect will only return the result of it's first run, and any subsequent runs after it is
+refreshed can have different values which anything then consuming the returned value will not see. As such, it's recommended to avoid using the
+return value of an Effect whenever possible, as this has very limited use cases.
+Instead, should one need the return value of a reactive function to itself be reactive, use [Computed](http://github.com/Myrdden/serene/wiki/Docs#computed).
 
 ### Computed
+Computed is a combination of a Signal and an Effect. It's invoked with a function, like Effect, except the return value functions as a Signal.
+```js
+const first = new Signal(1);
+const second = new Signal(2);
+const third = new Signal(3);
+
+const sum = new Computed(() => (first() + second() + third()));
+
+Effect(() => console.log(sum()));
+```
+In this example, when any of the signals changed, the Computed function will be refreshed, and it's return value will become the next value that the
+signal `sum` is set to, which will then in turn cause the Effect to refresh and the result to be logged. All of these steps occur within a single
+tick of the reactive clock, therefore one will never see an intermediate or stale value (i.e. one can't set first, but still see the value of sum
+before the change to first is resolved. All the changes are resolved in one step). Also note that `sum()` is immutable. It's value always reflects
+the return value of the Computed function and any attempt to set a value to it (i.e. `sum(456)` or similar), will throw an error.
+
+### Root
 
 ## Utilities
 ### omit
+
+### Cleanup
+
+### Context

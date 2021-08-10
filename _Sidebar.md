@@ -8,6 +8,7 @@
 - Utilities
 	- omit
 	- Cleanup
+	- Context
 	- when
 	- Signal Utilities
 		- is
