@@ -7,7 +7,7 @@ It can be used in one of two ways:
 #### As a Plain Value
 The most basic usage of an atom is to contain a stateful value.
 <a id='atom-plain-construct'></a>
-##### To Construct
+#### To Construct
 ```js
 const value = new Atom(initial, equality);
 ```
@@ -34,6 +34,7 @@ wrapped in a closure.
 const functionToWrap = (x) => x + 1;
 const value = new Atom(() => functionToWrap);
 ```
+
 ---
 <a id='atom-plain-equality'></a>
 **equality**: By default, whenever an Atom is set, it will always inform any reactive environments that observe it. By passing in the
@@ -51,9 +52,10 @@ Secondly, it can be a number between 0 and 3, these numbers stand in for very co
 - **3**: Equivalent to `(previousValue, nextValue) => deepEquals(previousValue, nextValue)`, where `deepEquals` is a version of the deep equality algoritm found at [epoberezkin/fast-deep-equal](http://github.com/epoberezkin/fast-deep-equal), modified slightly to account for collections which can contain atoms.
 
 Calling this constructor will return an atom function wrapping around the provided value.
+
 ---
 <a id='atom-plain-use'></a>
-##### To Use
+#### To Use
 When an atom is constructed, the returned value is a function that is then used to interface with the atom.  
 
 To get the value of the atom, the function is called with no arguments:
@@ -148,11 +150,12 @@ const value = new Atom(1234);
 const thingReturned = value(4321, (nextValue) => console.log(nextValue));
 ```
 In this situation, we've provided a callback explicitly. `thingReturned` will still be a Promise, but that Promise will also have an additional `.then()` attached to it, which will run the provided callback with the next value.
+
 ---
 <a id='atom-computed'></a>
 #### As a Computed Value
 <a id='atom-computed-construct'></a>
-##### To Construct
+#### To Construct
 ```js
 const value = new Atom(computation, equality, initial);
 ```
@@ -168,9 +171,9 @@ Where:
 
 ---
 <a id='atom-computed-use'></a>
-##### To Use
----
+#### To Use
 
+---
 ### Effect
 An Effect wraps around some functionality to make it reactive, like so:
 ```js
