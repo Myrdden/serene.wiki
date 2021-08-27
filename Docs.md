@@ -1,31 +1,44 @@
 ## Core
 ### Atom
-A Atom is a wrapper that takes some peice of data and turns it into a reactive atom.
-#### To Construct
+An Atom is a wrapper that represents a peice of state.
+
+It can be used in one of two ways:
+<a id='atom-plain'></a>
+#### As a Plain Value
+The most basic usage of an atom is to contain a stateful value.
+<a id='atom-plain-construct'></a>
+##### To Construct
 ```js
 const value = new Atom(initial, equality);
 ```
-Where:  
-<a id='atom-construct-initial'></a>
-**initial**: The data to be wrapped in an atom. Can be either a plain value:
+Where:
+<a id='atom-plain-initial'></a>
+**initial**: The stateful data to be wrapped by the Atom. Can be anything one would normally assign to a variable:
 ```js
+// A Primitive (number, string, boolean);
 const value = new Atom(42);
+const value = new Atom('abcde');
+const value = new Atom(true);
+// An Object or Array
+const value = new Atom({
+	a: 'one',
+	b: 'two',
+	c: 'three'
+});
+const value = new Atom([ 'a', 'b', 'c', 'd', 'e' ]);
 ```
-Or, it can be a function, which takes no arguments, and will return the value to be wrapped:
+> NOTE: Atoms that are Objects or Arrays have unique behaviours. See: Something
+The value can also be a function, but due to the Computed Value behaviour described below, the function will need to be
+wrapped in a closure.
 ```js
-const value = new Atom(() => maybeSomeVariable + 42);
-```
-> NOTE: The function that is passed in to initialise an atom is **NOT** executed in a reactive context.  
-> Any reactive value that is accessed inside of an atom initialising function is treated as if [omitted](http://github.com/Myrdden/serene/wiki/Docs#omit)
-
-Given the functional argument, if you want the value of the atom to be a function itself, it will need to be wrapped in another function.
-```js
-const functionValue = new Atom(() => someFunction);
+const functionToWrap = (x) => x + 1;
+const value = new Atom(() => functionToWrap);
 ```
 ---
-<a id='atom-construct-equality'></a>
-**equality**: By default, whenever an atom is set, it will always inform any sockets that observe it. By passing in the equality argument,
-you can control when a Atom does and does not notify it's observers when it changes. The equality argument can be one of two things:
+<a id='atom-plain-equality'></a>
+**equality**: By default, whenever an Atom is set, it will always inform any reactive environments that observe it. By passing in the
+equality argument, you can control when an Atom does and does not notify it's observers when it changes. The equality argument can be
+one of two things:
 
 Firstly, it can be a function with the signature of `(previousValue, nextValue) => Boolean`. When you set a value, it will be passed into this
 function as `nextValue`, compared to the current value of the Atom (as `previousValue`) and if the function returns true (or truthy), then
@@ -39,7 +52,8 @@ Secondly, it can be a number between 0 and 3, these numbers stand in for very co
 
 Calling this constructor will return an atom function wrapping around the provided value.
 ---
-#### To Use
+<a id='atom-plain-use'></a>
+##### To Use
 When an atom is constructed, the returned value is a function that is then used to interface with the atom.  
 
 To get the value of the atom, the function is called with no arguments:
@@ -68,8 +82,8 @@ Effect(() => console.log(secondThing()));
 ```
 This is true of any amount of nested objects within atoms, and accessing properties via bracket notation.
 
-> NOTE: This property access is facilitated via a Proxy, which means that any properties accessed on a Atom are non-enumerable. This means that
-> one cannot iterate over a Atom's properties, and things like the spread operator (`...`) used in assignment or destructuring will always
+> NOTE: This property access is facilitated via a Proxy, which means that any properties accessed on an Atom are non-enumerable. This means that
+> one cannot iterate over an Atom's properties, and things like the spread operator (`...`) used in assignment or destructuring will always
 > return an empty object.
 
 ---
@@ -97,10 +111,10 @@ secondThing('changed');
 ```
 The Effect observing `value` will be refreshed when the value of `secondThing` is changed.
 
-As discussed in synchronicity, when you set the value of a Atom, it's value does not actually change until the next reactive 'tick'.
+As discussed in synchronicity, when you set the value of an Atom, it's value does not actually change until the next reactive 'tick'.
 This has a few important implications:
 
-One, no matter how many times you set the value of a Atom, it will only trigger one refresh of any reactive scope observing it (In this example, [Effect](http://github.com/Myrdden/serene/wiki/Docs#effect)):
+One, no matter how many times you set the value of an Atom, it will only trigger one refresh of any reactive scope observing it (In this example, [Effect](http://github.com/Myrdden/serene/wiki/Docs#effect)):
 ```js
 const value = new Atom(1234);
 Effect(() => console.log('Value is: ' + value()));
@@ -116,7 +130,7 @@ Value is: 1111
 ```
 As you can see, the effect only runs twice. Once when we first create it, and once with the next value, which is whatever value was most recently set to when the tick occured.
 
-Two, the return value when setting a Atom is the current (old) value, not the one set to.
+Two, the return value when setting an Atom is the current (old) value, not the one set to.
 ```js
 const value = new Atom(1234);
 const returnedFromSet = value(4321);
@@ -134,9 +148,31 @@ const value = new Atom(1234);
 const thingReturned = value(4321, (nextValue) => console.log(nextValue));
 ```
 In this situation, we've provided a callback explicitly. `thingReturned` will still be a Promise, but that Promise will also have an additional `.then()` attached to it, which will run the provided callback with the next value.
+---
+<a id='atom-computed'></a>
+#### As a Computed Value
+<a id='atom-computed-construct'></a>
+##### To Construct
+```js
+const value = new Atom(computation, equality, initial);
+```
+Where:
+<a id='atom-computed-computation'></a>
+**computation**:
+
+<a id='atom-computed-equality'></a>
+**equality**:
+
+<a id='atom-computed-initial'></a>
+**initial**:
+
+---
+<a id='atom-computed-use'></a>
+##### To Use
+---
 
 ### Effect
-An Effect is a wrapper that makes some functionality reactive, like so:
+An Effect wraps around some functionality to make it reactive, like so:
 ```js
 const firstValue = new Atom(1);
 const secondValue = new Atom(2);
@@ -212,24 +248,7 @@ const sum = Effect(() => (first() + second() + third()));
 Note however that this value is **NOT** reactive. The Effect will only return the result of it's first run, and any subsequent runs after it is
 refreshed can have different values which anything then consuming the returned value will not see. As such, it's recommended to avoid using the
 return value of an Effect whenever possible, as this has very limited use cases.
-Instead, should one need the return value of a reactive function to itself be reactive, use [Computed](http://github.com/Myrdden/serene/wiki/Docs#computed).
-
-### Computed
-Computed is a combination of a Atom and an Effect. It's invoked with a function, like Effect, except the return value functions as a Atom.
-```js
-const first = new Atom(1);
-const second = new Atom(2);
-const third = new Atom(3);
-
-const sum = new Computed(() => (first() + second() + third()));
-
-Effect(() => console.log(sum()));
-```
-In this example, when any of the atoms changed, the Computed function will be refreshed, and it's return value will become the next value that the
-atom `sum` is set to, which will then in turn cause the Effect to refresh and the result to be logged. All of these steps occur within a single
-tick of the reactive clock, therefore one will never see an intermediate or stale value (i.e. one can't set first, but still see the value of sum
-before the change to first is resolved. All the changes are resolved in one step). Also note that `sum()` is immutable. It's value always reflects
-the return value of the Computed function and any attempt to set a value to it (i.e. `sum(456)` or similar), will throw an error.
+Instead, should one need the return value of a reactive function to itself be reactive, use a [Computed Atom](http://github.com/Myrdden/serene/wiki/Docs#atom-computed).
 
 ### Root
 

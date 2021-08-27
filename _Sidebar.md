@@ -1,16 +1,19 @@
 - [Core](http://github.com/Myrdden/serene/wiki/Docs#core)
-	- [Signal](http://github.com/Myrdden/serene/wiki/Docs#signal)
-		- [To Construct](http://github.com/Myrdden/serene/wiki/Docs#to-construct)
-		- [To Use](http://github.com/Myrdden/serene/wiki/Docs#to-use)
+	- [Atom](http://github.com/Myrdden/serene/wiki/Docs#atom)
+		- [As a Plain Value](http://github.com/Myrdden/serene/wiki/Docs#atom-plain)
+			- [To Construct](http://github.com/Myrdden/serene/wiki/Docs#atom-plain-construct)
+			- [To Use](http://github.com/Myrdden/serene/wiki/Docs#atom-plain-use)
+		- [As a Computed Value](http://github.com/Myrdden/serene/wiki/Docs#atom-computed)
+			- [To Construct](http://github.com/Myrdden/serene/wiki/Docs#atom-computed-construct)
+			- [To Use](http://github.com/Myrdden/serene/wiki/Docs#atom-computed-use)
 	- [Effect](http://github.com/Myrdden/serene/wiki/Docs#effect)
-	- [Computed](http://github.com/Myrdden/serene/wiki/Docs#computed)
 	- [Root](http://github.com/Myrdden/serene/wiki/Docs#root)
 - Utilities
 	- omit
 	- Cleanup
 	- Context
 	- when
-	- Signal Utilities
+	- Atom Utilities
 		- is
 		- isArray
 		- isPlain
@@ -20,9 +23,10 @@
 		- has
 		- clean
 		- omit
-	- Signal.Proxy
-- Built-In Signals
+	- Atom.Proxy
+- Built-In Atoms
+	- Functor
 	- Switch
 	- Gate
-	- Set
-	- Map
+	- AtomicSet
+	- AtomicMap
