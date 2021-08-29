@@ -261,7 +261,7 @@ As a consequence of [the internal scope](http://github.com/Myrdden/serene/wiki/D
 ### Context
 
 ### Functor
-A [Functor](https://en.wikipedia.org/wiki/Functor_(functional_programming), is, in the most JavaScript friendly terms I can concieve of, any object `x` that provides a method, which we will call `map`, such that calling `x.map(fn)` will return an object `y`, that has the same prototype as `x`, where every (enumerable) property of `y` is the result of applying `fn` to the same property in `x` (i.e. `y[prop] === fn(x[prop])` for every enumerable prop). As you may have already surmised, there is one built-in JavaScript object that is a obviously a Functor, an Array, as Array.prototype.map works exactly as described above.
+A <a href='https://en.wikipedia.org/wiki/Functor_(functional_programming)'>Functor</a>, is, in the most JavaScript friendly terms I can concieve of, any object `x` that provides a method, which we will call `map`, such that calling `x.map(fn)` will return an object `y`, that has the same prototype as `x`, where every (enumerable) property of `y` is the result of applying `fn` to the same property in `x` (i.e. `y[prop] === fn(x[prop])` for every enumerable prop). As you may have already surmised, there is one built-in JavaScript object that is a obviously a Functor: an Array, as `Array.prototype.map` works exactly as described above.
 
 The Functor provided by this library is a reactive implementation of this concept. To construct it, you provide it with a function and (optionally) a source:
 ```js
@@ -270,11 +270,19 @@ const mapped = new Functor(mapFn[, source]);
 Where:<br/>
 **mapFn**: The function to be mapped over the value of source. Takes two arguments, unlike the mapFn used by Array.prototype.map, which takes three:
  - **element**: The element to be mapped.
- - **index**: ***AN ATOM*** representing the index of the element in the source. This is exposed as an Atom because the Functor assumes by default that mapFn is functionally pure, that is, for any element, mapFn(element) will always produce the same value. As such, the Functor assumes that if it's already calulated mapFn(element), it doesn't need to do so again, so when the source array is changed by swapping the position of two values, the Functor can change by also simply swapping those two values, without needing to recalculate them. If the index is important to the value, however, then the value of mapFn(element, index) *does* need to be recalculated, and exposing the index as an atom ensures that this only happens when it needs to. (Technically the index triggers the mapFn, not the other way around, so if the index is further embedded inside an Effect of some sort *within* mapFn, then mapFn won't be recalculated when it changes, unless the index changing would change the output of mapFn).
+<li><strong>index</strong>: <strong>AN ATOM</strong> representing the index of the element in the source.
+<details>
+<summary><em>Why?</em></summary>
+
+This is exposed as an Atom because the Functor assumes by default that mapFn is functionally pure, that is, for any element, mapFn(element) will always produce the same value. As such, the Functor assumes that if it's already calulated mapFn(element), it doesn't need to do so again, so when the source array is changed by swapping the position of two values, the Functor can change by also simply swapping those two values, without needing to recalculate them. If the index is important to the value, however, then the value of mapFn(element, index) *does* need to be recalculated, and exposing the index as an atom ensures that this only happens when it needs to. (Technically the index triggers the mapFn, not the other way around, so if the index is further embedded inside an Effect of some sort *within* mapFn, then mapFn won't be recalculated when it changes, unless the index changing would change the output of mapFn).
+</details>
+</li>
 
 **source**: Any Atom, the value of which satisfies the definition of a Functor (described below). Note that the Functor is strict about the type of **source**. If a Functor is constructed with a source of one type, it will expect that source to *always* be of that type, and will throw an error if it changes.
 
 If **source** is not provided, then the constructor will return a function, that expects you to provide a source, and will then return a Functor of the provided mapFn and the newly provided source.
+
+> NOTE: This functionality is also provided through Atom.prototype.map
 
 This constructor then returns a new (computed) Atom that contains the result of having mapped mapFn over source. Therefore:
 ```js
@@ -286,12 +294,12 @@ const notFunctor = notAtomArr.map((x) => (x + 1));
 functor() // => [2, 3, 4, 5, 6]
 notFunctor // => [2, 3, 4, 5, 6]
 ```
-Whenever the source atom changes, the mapped atom will also change to reflect it. In the case of an Array, the process to do this has been highly optimised, in fact the original intent of creating a dedicated Functor, instead of just using an atom like so:
+Whenever the source atom changes, the mapped atom will also change to reflect it. In the case of an Array, the process to do this has been highly optimised, in fact the original intent of creating a dedicated Functor, instead of just using an atom like so...
 ```js
 const atomArr = new Atom([1, 2, 3, 4, 5]);
 const mapped = new Atom(() => atomArr().map((x) => (x + 1)));
 ```
-Is that the implementation of Functor has been designed to make mapping maximally efficient. However, as this is a "Functor" and not a "MappedArrayAtom" or something of that sort, it should in theory be able to work with any object that satisfies the definition of a Functor. Unfortunately, as there's no way to actually *prove* this in JavaScript-land, this Functor does what all generics in JavaScript do, and duck-types it's way to success. Here's what a Functor will accept as it's **source** argument:
+...is that the implementation of Functor has been designed to make mapping maximally efficient. However, as this is a "Functor" and not a "MappedArrayAtom" or something of that sort, it should in theory be able to work with any object that satisfies the definition of a Functor. Unfortunately, as there's no way to actually *prove* this in JavaScript-land, this Functor does what all generics in JavaScript do, and duck-types it's way to success. Here's what a Functor will accept as it's **source** argument:
  - The built-in Array, where the result is equivalent to `source.map(mapFn)`.
  - The built-in Map, where the result is equivalent to:
  ```js
@@ -305,8 +313,10 @@ Is that the implementation of Functor has been designed to make mapping maximall
  for (const value of source) { output.add(mapFn(value, index++)); }
  return output;
 ```
- - Any Object which provides a method called `map`, where `map` is a function, that hopefully works like `Array.prototype.map` does. (Or, an object which is "mappable" in the same way that a Promise is "thenable", where "thenable" is any object that provides a method called `then` that hopefully does what `Promise.prototype.then` does). The result is equivalent to `source.map(mapFn)`, as with Arrays.
+ - Any Object which provides a method called `map`, where `map` is a function, that hopefully works like `Array.prototype.map` does. (Put differently, an object which is "mappable" in the same way that a Promise is "thenable", where an object is "thenable" if it provides a method called `then` that hopefully does what `Promise.prototype.then` does). The result is equivalent to `source.map(mapFn)`, as with Arrays.
  > NOTE: Keep in mind, **mapFn** takes only two arguments, `element` and `index`, and does not provide a third argument referring to the whole collection, like the mapFn used by Array.prototype.map does.
+
+ > Also, any instance of Atom is "mappable", in that it provides a function `map`, where `atom.map(mapFn)` is equivalent to `new Functor(mapFn, atom)`
 
  - If none of the above are satisfied, then provided the source is still an object and not a primitive, Functor will map over the object's enumerable keys with `for .. in`. The result is equivalent to:
  ```js
@@ -314,14 +324,17 @@ Is that the implementation of Functor has been designed to make mapping maximall
  for (const key in source) { output[key] = mapFn(source[key], index++); }
  return output;
  ```
-If `source.constructor` is anything other than `Object` (i.e., the kind you make with `{}`), this will almost certainly result in unpredictable and undefined behaviour. Therefore, while you *can* make Functors off of any object, it is highly recommended that you *don't*, unless said object is plain (has Object as it's constructor).
+> NOTE: If `source.constructor` is anything other than `Object` (i.e., the kind you make with `{}`), this will almost certainly result in unpredictable and undefined behaviour. Therefore, while you *can* make Functors off of any object, it is highly recommended that you *don't*, unless said object is plain (has Object as it's constructor).
 
-- If the source is a primitive, then the Functor will will be the result of calling `mapFn(source, 0);`. At this point, it's just a computed atom.
+- If the source is a primitive, then the Functor will will be the result of calling `mapFn(source, () => 0);` (The Index "Atom" is still there, but always returns zero and is not reactive). At this point, it's just a computed atom.
+
+### Atom.prototype.map
+This key exists in order to satisfy the "definition" of a Functor as being something which is "mappable" by providing a method called "map". It is little more than a shortcut for a [Functor](http://github.com/Myrdden/serene/wiki/Docs#Functor), where `atom.map(mapFn)` is exactly equivalent to `new Functor(mapFn, atom)`. Note that this does not technically override `Array.prototype.map`, as calling `map` on an atom holding an array will map across the array in the same manner that Array map does, but it will instead return a computed Atom with the result, rather than a plain array. In theory, it also would not override any other `prototype.map` on any custom objects, for the same reason, provided the custom map function behaves in the same manner as `Array.prototype.map` does (and is therefore "mappable", see the docs for Functor for more on that).
 
 ### Atom.prototype.bind
-As discussed in the section about property access on atoms, three functions that are present in `Function.prototype` are reserved, and not accessible on any object encapsulated by the atom. `call` and `apply` are equivalent to `Function.prototype.call` and `Function.prototype.apply`, but `Atom.prototype.bind` does something entirely different (which is fine, because the atom function that would be bound has it's `this` keyword reserved internally and won't let others override it, and it only takes one non-optional argument, so partial application with bind is pointless.)
+As discussed in the section about property access on atoms, three functions that are present in `Function.prototype` are reserved, and not accessible on any object encapsulated by the atom. `call` and `apply` are equivalent to `Function.prototype.call` and `Function.prototype.apply`, except that they do not allow you to override `this`, but `Atom.prototype.bind` does something entirely different (which is fine, because the atom function that would be bound has it's `this` keyword reserved internally and won't let others override it, and it only takes one non-optional argument, so partial application with bind is pointless.)
 
-`Atom.prototype.bind` is an implementation or version of the [Monad bind](https://en.wikipedia.org/wiki/Monad_(functional_programming)#Definition).
+`Atom.prototype.bind` is an implementation or version of the <a href='https://en.wikipedia.org/wiki/Monad_(functional_programming)#Definition'>Monad bind</a>.
 As such, it takes some `Atom(x)`, and a function `(x) => y`, and gives you `Atom(y)`. This is basically a shorthand to create Computed Atoms out of other Atoms, such that:
 ```js
 atom.bind(fn, eqFn)
@@ -331,7 +344,8 @@ is the same as doing:
 new Atom(() => fn(atom()), eqFn);
 ```
 <details>
-<summary>If you're interested, here's how Atom *technically* satisfies Monad laws, if you squint very very hard.</summary>
+<summary>If you're interested, here's how Atom <em>technically</em> satisfies Monad laws, if you squint very very hard.</summary>
+
 So, strictly speaking, the `fn` in `atom.bind(fn)`, in order for this to qualify as a Monad, must return an Atom. This requirement is not actually placed upon the function passed into bind: If `fn` does not return an atom, then it's return value is automatically turned into one before anyone else notices. As such, the end result is *as if* `fn` always returned an Atom, so with that in mind, the following should be true:
  - Left Identity:
 ```js
